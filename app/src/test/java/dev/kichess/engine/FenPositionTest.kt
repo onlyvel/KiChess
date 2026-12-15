@@ -45,6 +45,44 @@ class FenPositionTest {
     }
 
     @Test
+    fun classifiesPlayedBestMoveAsBest() {
+        val review = MoveReviewClassifier.classify(
+            playedMove = "e2e4",
+            bestMove = "e2e4",
+            bestPositionScore = UciScore(centipawns = 25),
+            afterPlayedMoveScore = UciScore(centipawns = -25)
+        )
+
+        assertEquals(MoveQuality.BEST, review?.quality)
+        assertEquals(0, review?.centipawnLoss)
+    }
+
+    @Test
+    fun classifiesCentipawnLoss() {
+        val review = MoveReviewClassifier.classify(
+            playedMove = "d2d4",
+            bestMove = "e2e4",
+            bestPositionScore = UciScore(centipawns = 30),
+            afterPlayedMoveScore = UciScore(centipawns = 70)
+        )
+
+        assertEquals(100, review?.centipawnLoss)
+        assertEquals(MoveQuality.INACCURACY, review?.quality)
+    }
+
+    @Test
+    fun doesNotClassifyMateScoresAsCentipawnLoss() {
+        val review = MoveReviewClassifier.classify(
+            playedMove = "d2d4",
+            bestMove = "e2e4",
+            bestPositionScore = UciScore(mateIn = 3),
+            afterPlayedMoveScore = UciScore(centipawns = 70)
+        )
+
+        assertEquals(null, review)
+    }
+
+    @Test
     fun formatsMateScore() {
         assertEquals(
             "M3",
