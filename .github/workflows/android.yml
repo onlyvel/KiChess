@@ -66,10 +66,23 @@ jobs:
           make -j2 build ARCH=armv8 COMP=ndk COMPCXX=aarch64-linux-android28-clang++
           make strip ARCH=armv8 COMP=ndk COMPCXX=aarch64-linux-android28-clang++
 
+      - name: Run unit tests
+        run: gradle testDebugUnitTest
+
+      - name: Build diagnostic APK without Stockfish
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/diagnostic"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/diagnostic/app-no-engine-debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/diagnostic/app-no-engine-debug.apk"
+
       - name: Package Stockfish executable
         working-directory: stockfish-source/src
         shell: bash
         run: |
+          set -euo pipefail
           test -f stockfish
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
           cp stockfish "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
@@ -77,10 +90,7 @@ jobs:
           file "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
           ls -lh "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
 
-      - name: Run unit tests
-        run: gradle testDebugUnitTest
-
-      - name: Assemble debug APK
+      - name: Assemble full debug APK
         run: gradle assembleDebug
 
       - name: Verify debug APK signature and package
