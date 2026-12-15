@@ -62,7 +62,6 @@ jobs:
         shell: bash
         run: |
           export PATH="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
-
           make net
           make -j2 build ARCH=armv8 COMP=ndk COMPCXX=aarch64-linux-android28-clang++
           make strip ARCH=armv8 COMP=ndk COMPCXX=aarch64-linux-android28-clang++
@@ -84,6 +83,21 @@ jobs:
       - name: Assemble debug APK
         run: gradle assembleDebug
 
+      - name: Verify APK signature and package
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | head -n 5
+          unzip -t "$APK" | tail -n 2
+          sha256sum "$APK"
+          ls -lh "$APK"
+
       - name: Publish direct APK download
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
@@ -96,6 +110,7 @@ jobs:
           files: app/build/outputs/apk/debug/app-debug.apk
           body: |
             Automated KiChess debug build from the latest successful main branch workflow.
+            APK signature, package metadata, and ZIP integrity are verified before publishing.
             Download the APK asset directly. No ZIP extraction is needed.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
