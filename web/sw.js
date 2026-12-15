@@ -1,5 +1,5 @@
-const CACHE = "kichess-pwa-v1";
-const CORE = ["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg"];
+const CACHE = "kichess-pwa-v2";
+const CORE = ["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg","./engine/stockfish-19-lite-single.js","./engine/stockfish-19-lite-single.wasm"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));
   self.skipWaiting();
