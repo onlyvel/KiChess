@@ -50,6 +50,7 @@ private fun KiChessHome() {
     var engineStatus by remember { mutableStateOf("Loading Stockfish 19…") }
     var isAnalyzing by remember { mutableStateOf(false) }
     var analysis by remember { mutableStateOf<EngineAnalysis?>(null) }
+    var opponentReply by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var fenInput by remember { mutableStateOf(START_FEN) }
     var activeFen by remember { mutableStateOf(START_FEN) }
@@ -175,6 +176,20 @@ private fun KiChessHome() {
                 )
             }
 
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFF1A211D), RoundedCornerShape(14.dp))
+                    .padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Opponent's best reply", color = Color.White, fontSize = 14.sp)
+                Text(
+                    opponentReply?.let(::formatUciMove) ?: "Run analysis to inspect the reply.",
+                    color = Color(0xFFB8C5BB),
+                    fontSize = 13.sp
+                )
+            }
+
             if ((analysis?.lines?.size ?: 0) > 1) {
                 Column(
                     Modifier.fillMaxWidth()
@@ -214,6 +229,7 @@ private fun KiChessHome() {
                         activeFen = fenInput.trim()
                         activeSide = position.sideToMove
                         analysis = null
+                        opponentReply = null
                         val activeEngine = engine ?: run {
                             errorMessage = "Stockfish 19 is not ready yet."
                             return@launch
@@ -222,8 +238,16 @@ private fun KiChessHome() {
                         isAnalyzing = true
                         errorMessage = null
                         val result = activeEngine.analyzeDetailed(activeFen, depth = 15, multiPv = 3)
-                        result.onSuccess { analysis = it }
-                            .onFailure { errorMessage = it.message ?: "Analysis failed" }
+                        result.onSuccess { resultAnalysis ->
+                            analysis = resultAnalysis
+                            val move = resultAnalysis.bestMove?.move
+                            if (move != null && move != "(none)" && move != "0000") {
+                                val reply = activeEngine.analyzeAfterMove(activeFen, move, depth = 12)
+                                opponentReply = reply.getOrNull()?.move
+                            }
+                        }.onFailure {
+                            errorMessage = it.message ?: "Analysis failed"
+                        }
                         isAnalyzing = false
                     }
                 },
