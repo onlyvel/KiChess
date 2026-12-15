@@ -68,30 +68,36 @@ class UciEngine(private val executable: File) {
             send("setoption name MultiPV value $multiPv")
             send("position fen $fen")
             send("go depth $depth")
+            readDetailedResult()
+        }
+    }
 
-            val latestLines = linkedMapOf<Int, UciAnalysisLine>()
+    /** Finds the opponent's strongest reply after a candidate move. */
+    suspend fun analyzeAfterMove(
+        fen: String,
+        move: String,
+        depth: Int = 12
+    ): Result<UciBestMove?> = withContext(Dispatchers.IO) {
+        runCatching {
+            validateAnalysisRequest(fen, depth)
+            require(Regex("^[a-h][1-8][a-h][1-8][qrbn]?$").matches(move)) {
+                "Move must be in UCI coordinate notation"
+            }
+            check(isRunning) { "Engine is not running" }
+
+            send("setoption name MultiPV value 1")
+            send("position fen $fen moves $move")
+            send("go depth $depth")
+
             var bestMove: UciBestMove? = null
-
             while (bestMove == null) {
                 val line = checkNotNull(reader).readLine()
                     ?: error("Engine process ended unexpectedly")
-
-                UciParser.parseInfo(line)?.let { parsed ->
-                    val previous = latestLines[parsed.multiPv]
-                    if (previous == null || (parsed.depth ?: 0) >= (previous.depth ?: 0)) {
-                        latestLines[parsed.multiPv] = parsed
-                    }
-                }
-
                 if (line.startsWith("bestmove ")) {
                     bestMove = UciParser.parseBestMove(line)
                 }
             }
-
-            EngineAnalysis(
-                bestMove = bestMove,
-                lines = latestLines.values.sortedBy { it.multiPv }
-            )
+            bestMove
         }
     }
 
@@ -108,6 +114,32 @@ class UciEngine(private val executable: File) {
         process = null
         writer = null
         reader = null
+    }
+
+    private fun readDetailedResult(): EngineAnalysis {
+        val latestLines = linkedMapOf<Int, UciAnalysisLine>()
+        var bestMove: UciBestMove? = null
+
+        while (bestMove == null) {
+            val line = checkNotNull(reader).readLine()
+                ?: error("Engine process ended unexpectedly")
+
+            UciParser.parseInfo(line)?.let { parsed ->
+                val previous = latestLines[parsed.multiPv]
+                if (previous == null || (parsed.depth ?: 0) >= (previous.depth ?: 0)) {
+                    latestLines[parsed.multiPv] = parsed
+                }
+            }
+
+            if (line.startsWith("bestmove ")) {
+                bestMove = UciParser.parseBestMove(line)
+            }
+        }
+
+        return EngineAnalysis(
+            bestMove = bestMove,
+            lines = latestLines.values.sortedBy { it.multiPv }
+        )
     }
 
     private fun validateAnalysisRequest(fen: String, depth: Int) {
