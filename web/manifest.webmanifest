@@ -1,0 +1,12 @@
+{
+  "name": "KiChess",
+  "short_name": "KiChess",
+  "description": "Offline chess analysis powered by Stockfish 19.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101713",
+  "theme_color": "#101713",
+  "orientation": "portrait",
+  "icons": []
+}
