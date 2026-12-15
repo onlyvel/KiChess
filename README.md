@@ -16,6 +16,7 @@ KiChess is an offline-first Android chess analysis app powered by the official S
 - Configurable search depth (12, 16, 20, 24)
 - Configurable candidate lines (MultiPV 1, 3, 5)
 - Stop control for an active Stockfish search
+- Mobile engine tuning: 2 Stockfish threads and 128 MB hash memory
 - Parsed engine depth, nodes, NPS, search time, and principal variation
 - User-enabled draggable floating launcher and compact panel
 - Android overlay permission flow and persistent foreground notification
@@ -71,6 +72,10 @@ The Android CI workflow assembles a debug APK and verifies it with Android SDK B
 The debug APK uses Android's automatically generated debug signing key. This is suitable for testing, not a permanent release identity. A future signed release build should use a private, persistent keystore stored as protected GitHub Actions secrets. Never commit a keystore or its password to this public repository.
 
 Download the direct APK asset from the latest successful [GitHub Actions run](https://github.com/onlyvel/KiChess/actions). GitHub may also offer an artifact ZIP depending on the selected artifact; download the direct APK/release asset when available.
+
+## Mobile engine configuration
+
+Stockfish starts with 2 search threads and a 128 MB hash table to balance analysis speed, memory use, and sustained CPU load on Android phones. Longer or deeper searches can still increase battery use and device temperature.
 
 ## Engine packaging
 
