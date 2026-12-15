@@ -35,6 +35,8 @@ import dev.kichess.engine.MoveReviewResult
 import dev.kichess.engine.SideToMove
 import dev.kichess.engine.StockfishRuntime
 import dev.kichess.engine.UciEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 private const val START_FEN =
@@ -88,11 +90,14 @@ private fun KiChessHome() {
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(engine) {
         onDispose {
-            val activeEngine = engine
-            if (activeEngine != null) {
-                scope.launch { activeEngine.stop() }
+            engine?.let { closingEngine ->
+                // Use an independent IO scope because the composition scope is
+                // cancelled as this screen is disposed.
+                CoroutineScope(Dispatchers.IO).launch {
+                    closingEngine.stop()
+                }
             }
         }
     }
