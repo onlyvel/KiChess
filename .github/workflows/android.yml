@@ -25,6 +25,13 @@ jobs:
           ref: sf_19
           path: stockfish-source
 
+      - name: Cache Stockfish 19 executable
+        id: stockfish-cache
+        uses: actions/cache@v4
+        with:
+          path: stockfish-source/src/stockfish
+          key: stockfish-19-android-arm64-ndk-r27c-v1
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -47,6 +54,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r27c" >> "$GITHUB_ENV"
 
       - name: Build Stockfish 19 for Android arm64
+        if: steps.stockfish-cache.outputs.cache-hit != 'true'
         working-directory: stockfish-source/src
         shell: bash
         run: |
@@ -56,6 +64,11 @@ jobs:
           make -j2 build ARCH=armv8 COMP=ndk COMPCXX=aarch64-linux-android28-clang++
           make strip ARCH=armv8 COMP=ndk COMPCXX=aarch64-linux-android28-clang++
 
+      - name: Package Stockfish executable
+        working-directory: stockfish-source/src
+        shell: bash
+        run: |
+          test -f stockfish
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
           cp stockfish "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
           chmod 755 "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
