@@ -67,24 +67,11 @@ Move-review labels are heuristic estimates based on centipawn loss. They are not
 
 ## APK signing, verification, and downloads
 
-Every APK distributed by KiChess is signed. Android checks the APK's embedded cryptographic signature during installation; the `apksigner` program is a build-time tool and does not need to be installed inside KiChess or on the phone.
+Every APK distributed by KiChess must be signed. The Android Gradle debug build automatically signs the APK with its debug key, so no custom keystore or GitHub signing secrets are required.
 
-The CI workflow now explicitly runs Android SDK Build Tools' `apksigner` to sign the distributable APK and then verify its signature, package metadata, archive integrity, and SHA-256 checksum.
+CI verifies the APK signature with Android SDK `apksigner`, checks package metadata and archive integrity, and calculates a SHA-256 checksum before publishing the direct APK asset.
 
-### Persistent signing identity
-
-For updates to install over an existing KiChess installation, every release must use the same private signing key. Configure these GitHub Actions repository secrets:
-
-- `KICHESS_KEYSTORE_BASE64`: Base64-encoded Java keystore (.jks or .keystore).
-- `KICHESS_KEYSTORE_PASSWORD`: keystore password.
-- `KICHESS_KEY_ALIAS`: signing key alias.
-- `KICHESS_KEY_PASSWORD`: signing key password.
-
-Create or choose the release keystore once, keep a secure offline backup, and never regenerate it for later releases. To encode it before adding the secret, use `base64 -w 0 kichess-release.jks` on Linux, or an equivalent Base64 encoder. Add the resulting value and the three passwords/alias under **GitHub → KiChess → Settings → Secrets and variables → Actions → New repository secret**.
-
-The workflow uses this same keystore on every future build when all four secrets are present. If the secrets are not configured, CI deliberately falls back to the automatically debug-signed APK. That fallback is installable, but it does not provide a stable release identity and may not install as an update over an APK signed by a different debug key.
-
-Never commit the keystore or its passwords to this public repository. Losing the release keystore means future builds cannot update installations signed with that key.
+This is a convenient test-build setup, not a permanent release signing identity. If a future build uses a different debug key, Android may refuse to install it over the currently installed copy. In that case, uninstall the old KiChess first, then install the new APK. Uninstalling removes the app's local data.
 
 Download the direct APK asset from the latest successful [GitHub Actions run](https://github.com/onlyvel/KiChess/actions). No ZIP extraction is needed.
 
