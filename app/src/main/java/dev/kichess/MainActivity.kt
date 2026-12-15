@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.sp
 import dev.kichess.engine.EngineAnalysis
 import dev.kichess.engine.EvaluationFormatter
 import dev.kichess.engine.FenPosition
+import dev.kichess.engine.MoveReviewClassifier
+import dev.kichess.engine.MoveReviewResult
 import dev.kichess.engine.SideToMove
 import dev.kichess.engine.StockfishRuntime
 import dev.kichess.engine.UciEngine
@@ -53,8 +55,10 @@ private fun KiChessHome() {
     var isAnalyzing by remember { mutableStateOf(false) }
     var analysis by remember { mutableStateOf<EngineAnalysis?>(null) }
     var opponentReply by remember { mutableStateOf<String?>(null) }
+    var moveReview by remember { mutableStateOf<MoveReviewResult?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var fenInput by remember { mutableStateOf(START_FEN) }
+    var playedMoveInput by remember { mutableStateOf("") }
     var activeFen by remember { mutableStateOf(START_FEN) }
     var activeSide by remember { mutableStateOf(SideToMove.WHITE) }
 
@@ -130,15 +134,20 @@ private fun KiChessHome() {
                     capitalization = KeyboardCapitalization.None,
                     keyboardType = KeyboardType.Ascii
                 ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color(0xFFE8EEE8),
-                    unfocusedTextColor = Color(0xFFE8EEE8),
-                    focusedBorderColor = Color(0xFF9BCB8D),
-                    unfocusedBorderColor = Color(0xFF526158),
-                    focusedLabelColor = Color(0xFFB8D6AA),
-                    unfocusedLabelColor = Color(0xFF91A096),
-                    cursorColor = Color(0xFFB8D6AA)
-                )
+                colors = inputColors()
+            )
+
+            OutlinedTextField(
+                value = playedMoveInput,
+                onValueChange = { playedMoveInput = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Your move (optional, e.g. e2e4)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    keyboardType = KeyboardType.Ascii
+                ),
+                colors = inputColors()
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -178,6 +187,22 @@ private fun KiChessHome() {
                         ?: "Arrow shows the engine's top recommendation.",
                     color = Color(0xFF9AA79E),
                     fontSize = 12.sp
+                )
+            }
+
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFF1A211D), RoundedCornerShape(14.dp))
+                    .padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Move review", color = Color.White, fontSize = 14.sp)
+                Text(
+                    moveReview?.let {
+                        "${it.quality.label}  •  ${it.centipawnLoss} cp loss"
+                    } ?: "Enter your move to review its quality.",
+                    color = Color(0xFFB8C5BB),
+                    fontSize = 13.sp
                 )
             }
 
@@ -229,11 +254,12 @@ private fun KiChessHome() {
                             return@launch
                         }
 
-                        val position = parsedFen.getOrThrow()
                         activeFen = fenInput.trim()
-                        activeSide = position.sideToMove
+                        activeSide = parsedFen.getOrThrow().sideToMove
                         analysis = null
                         opponentReply = null
+                        moveReview = null
+
                         val activeEngine = engine ?: run {
                             errorMessage = "Stockfish 19 is not ready yet."
                             return@launch
@@ -241,17 +267,59 @@ private fun KiChessHome() {
 
                         isAnalyzing = true
                         errorMessage = null
-                        val result = activeEngine.analyzeDetailed(activeFen, depth = 15, multiPv = 3)
-                        result.onSuccess { resultAnalysis ->
-                            analysis = resultAnalysis
-                            val move = resultAnalysis.bestMove?.move
-                            if (move != null && move != "(none)" && move != "0000") {
-                                val reply = activeEngine.analyzeAfterMove(activeFen, move, depth = 12)
-                                opponentReply = reply.getOrNull()?.move
+
+                        val rootResult = activeEngine.analyzeDetailed(
+                            activeFen,
+                            depth = 15,
+                            multiPv = 3
+                        )
+
+                        if (rootResult.isFailure) {
+                            errorMessage = rootResult.exceptionOrNull()?.message ?: "Analysis failed"
+                        } else {
+                            val rootAnalysis = rootResult.getOrThrow()
+                            analysis = rootAnalysis
+
+                            val typedMove = playedMoveInput.trim().lowercase()
+                            val candidateMove = typedMove.ifBlank {
+                                rootAnalysis.bestMove?.move.orEmpty()
                             }
-                        }.onFailure {
-                            errorMessage = it.message ?: "Analysis failed"
+
+                            if (candidateMove.isNotBlank() &&
+                                candidateMove != "(none)" &&
+                                candidateMove != "0000"
+                            ) {
+                                val afterResult = activeEngine.analyzeAfterMoveDetailed(
+                                    activeFen,
+                                    candidateMove,
+                                    depth = 12
+                                )
+
+                                if (afterResult.isSuccess) {
+                                    val afterAnalysis = afterResult.getOrThrow()
+                                    val reply = afterAnalysis.bestMove?.move
+                                    opponentReply = reply?.takeUnless {
+                                        it == "(none)" || it == "0000"
+                                    }
+
+                                    if (typedMove.isNotBlank()) {
+                                        moveReview = MoveReviewClassifier.classify(
+                                            playedMove = typedMove,
+                                            bestMove = rootAnalysis.bestMove?.move.orEmpty(),
+                                            bestPositionScore = rootAnalysis.evaluation,
+                                            afterPlayedMoveScore = afterAnalysis.evaluation
+                                        )
+                                        if (moveReview == null) {
+                                            errorMessage = "Move review is unavailable for this position."
+                                        }
+                                    }
+                                } else {
+                                    errorMessage = afterResult.exceptionOrNull()?.message
+                                        ?: "Could not analyze that move."
+                                }
+                            }
                         }
+
                         isAnalyzing = false
                     }
                 },
@@ -264,6 +332,17 @@ private fun KiChessHome() {
         }
     }
 }
+
+@Composable
+private fun inputColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color(0xFFE8EEE8),
+    unfocusedTextColor = Color(0xFFE8EEE8),
+    focusedBorderColor = Color(0xFF9BCB8D),
+    unfocusedBorderColor = Color(0xFF526158),
+    focusedLabelColor = Color(0xFFB8D6AA),
+    unfocusedLabelColor = Color(0xFF91A096),
+    cursorColor = Color(0xFFB8D6AA)
+)
 
 @Composable
 private fun ChessBoard(fen: String, bestMove: String?, modifier: Modifier = Modifier) {
