@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,10 +16,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kichess.engine.EngineAnalysis
 import dev.kichess.engine.EvaluationFormatter
+import dev.kichess.engine.FenPosition
 import dev.kichess.engine.SideToMove
 import dev.kichess.engine.StockfishRuntime
 import dev.kichess.engine.UciEngine
@@ -47,6 +51,9 @@ private fun KiChessHome() {
     var isAnalyzing by remember { mutableStateOf(false) }
     var analysis by remember { mutableStateOf<EngineAnalysis?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var fenInput by remember { mutableStateOf(START_FEN) }
+    var activeFen by remember { mutableStateOf(START_FEN) }
+    var activeSide by remember { mutableStateOf(SideToMove.WHITE) }
 
     LaunchedEffect(Unit) {
         val created = runCatching { StockfishRuntime.createEngine(context) }
@@ -78,7 +85,7 @@ private fun KiChessHome() {
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101512)) {
         Column(
             Modifier.fillMaxSize().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -102,16 +109,37 @@ private fun KiChessHome() {
             }
 
             ChessBoard(
-                fen = START_FEN,
+                fen = activeFen,
                 bestMove = analysis?.bestMove?.move,
                 modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = fenInput,
+                onValueChange = { fenInput = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Position FEN") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    keyboardType = KeyboardType.Ascii
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFFE8EEE8),
+                    unfocusedTextColor = Color(0xFFE8EEE8),
+                    focusedBorderColor = Color(0xFF9BCB8D),
+                    unfocusedBorderColor = Color(0xFF526158),
+                    focusedLabelColor = Color(0xFFB8D6AA),
+                    unfocusedLabelColor = Color(0xFF91A096),
+                    cursorColor = Color(0xFFB8D6AA)
+                )
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 InfoCard(
                     "EVALUATION",
                     analysis?.evaluation?.let {
-                        EvaluationFormatter.display(it, SideToMove.WHITE)
+                        EvaluationFormatter.display(it, activeSide)
                     } ?: "—",
                     Modifier.weight(1f)
                 )
@@ -141,7 +169,7 @@ private fun KiChessHome() {
                 )
                 Text(
                     analysis?.bestMove?.ponder?.let { "Follow-up: ${formatUciMove(it)}" }
-                        ?: "Move arrow shows the engine's top recommendation.",
+                        ?: "Arrow shows the engine's top recommendation.",
                     color = Color(0xFF9AA79E),
                     fontSize = 12.sp
                 )
@@ -157,7 +185,7 @@ private fun KiChessHome() {
                     Text("Candidate lines", color = Color.White, fontSize = 14.sp)
                     analysis?.lines?.forEach { line ->
                         val score = line.score?.let {
-                            EvaluationFormatter.display(it, SideToMove.WHITE)
+                            EvaluationFormatter.display(it, activeSide)
                         } ?: "—"
                         Text(
                             "${line.multiPv}.  ${score}   ${line.principalVariation.take(5).joinToString(" ")}",
@@ -176,10 +204,24 @@ private fun KiChessHome() {
             Button(
                 onClick = {
                     scope.launch {
-                        val activeEngine = engine ?: return@launch
+                        val parsedFen = FenPosition.parse(fenInput)
+                        if (parsedFen.isFailure) {
+                            errorMessage = parsedFen.exceptionOrNull()?.message ?: "Invalid FEN"
+                            return@launch
+                        }
+
+                        val position = parsedFen.getOrThrow()
+                        activeFen = fenInput.trim()
+                        activeSide = position.sideToMove
+                        analysis = null
+                        val activeEngine = engine ?: run {
+                            errorMessage = "Stockfish 19 is not ready yet."
+                            return@launch
+                        }
+
                         isAnalyzing = true
                         errorMessage = null
-                        val result = activeEngine.analyzeDetailed(START_FEN, depth = 15, multiPv = 3)
+                        val result = activeEngine.analyzeDetailed(activeFen, depth = 15, multiPv = 3)
                         result.onSuccess { analysis = it }
                             .onFailure { errorMessage = it.message ?: "Analysis failed" }
                         isAnalyzing = false
