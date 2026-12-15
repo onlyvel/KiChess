@@ -2,13 +2,20 @@ package dev.kichess
 
 import android.os.Bundle
 import android.content.Intent
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
 import android.os.Build
 import dev.kichess.overlay.FloatingOverlayService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,13 +27,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
 import dev.kichess.engine.EngineAnalysis
 import dev.kichess.engine.EvaluationFormatter
 import dev.kichess.engine.FenPosition
@@ -38,6 +48,7 @@ import dev.kichess.engine.UciEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val START_FEN =
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -57,6 +68,37 @@ class MainActivity : ComponentActivity() {
 private fun KiChessHome() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val cropPreferences = remember {
+        context.getSharedPreferences("board_crop_preferences", Context.MODE_PRIVATE)
+    }
+    var screenshotBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var cropRect by remember {
+        mutableStateOf(
+            BoardCropRect(
+                cropPreferences.getFloat("left", 0.08f),
+                cropPreferences.getFloat("top", 0.08f),
+                cropPreferences.getFloat("right", 0.92f),
+                cropPreferences.getFloat("bottom", 0.92f)
+            ).clamped()
+        )
+    }
+    var cropSaved by remember { mutableStateOf(cropPreferences.getBoolean("saved", false)) }
+    val screenshotPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val loaded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                    }.getOrNull()
+                }
+                screenshotBitmap = loaded
+                cropSaved = false
+                cropRect = BoardCropRect(0.08f, 0.08f, 0.92f, 0.92f)
+            }
+        }
+    }
     var engine by remember { mutableStateOf<UciEngine?>(null) }
     var engineStatus by remember { mutableStateOf("Loading Stockfish 19…") }
     var isAnalyzing by remember { mutableStateOf(false) }
@@ -153,6 +195,27 @@ private fun KiChessHome() {
                     }
                 }
             }
+
+            BoardScreenshotReviewCard(
+                bitmap = screenshotBitmap,
+                cropRect = cropRect,
+                cropSaved = cropSaved,
+                onPickScreenshot = { screenshotPicker.launch("image/*") },
+                onCropChanged = {
+                    cropRect = it
+                    cropSaved = false
+                },
+                onSaveCrop = {
+                    cropPreferences.edit()
+                        .putFloat("left", cropRect.left)
+                        .putFloat("top", cropRect.top)
+                        .putFloat("right", cropRect.right)
+                        .putFloat("bottom", cropRect.bottom)
+                        .putBoolean("saved", true)
+                        .apply()
+                    cropSaved = true
+                }
+            )
 
             ChessBoard(
                 fen = activeFen,
@@ -407,6 +470,109 @@ private fun KiChessHome() {
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text(if (isAnalyzing) "Analyzing…" else "Analyze position")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardScreenshotReviewCard(
+    bitmap: Bitmap?,
+    cropRect: BoardCropRect,
+    cropSaved: Boolean,
+    onPickScreenshot: () -> Unit,
+    onCropChanged: (BoardCropRect) -> Unit,
+    onSaveCrop: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Color(0xFF1A211D), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text("Board crop · post-game review", color = Color.White, fontSize = 15.sp)
+        Text(
+            "Import a finished-game screenshot, then drag across the board to mark its bounds. The crop is saved on this device.",
+            color = Color(0xFF9AA79E),
+            fontSize = 11.sp
+        )
+
+        if (bitmap == null) {
+            OutlinedButton(
+                onClick = onPickScreenshot,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Choose board screenshot")
+            }
+        } else {
+            var dragStart by remember(bitmap) { mutableStateOf<Offset?>(null) }
+            Box(
+                Modifier.fillMaxWidth()
+                    .aspectRatio(bitmap.width.toFloat() / bitmap.height.toFloat())
+                    .pointerInput(bitmap) {
+                        detectDragGestures(
+                            onDragStart = { point ->
+                                dragStart = point
+                                onCropChanged(
+                                    BoardCropRect.fromPoints(point, point, size.width.toFloat(), size.height.toFloat())
+                                )
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                dragStart?.let { start ->
+                                    onCropChanged(
+                                        BoardCropRect.fromPoints(
+                                            start,
+                                            change.position,
+                                            size.width.toFloat(),
+                                            size.height.toFloat()
+                                        )
+                                    )
+                                }
+                            },
+                            onDragEnd = { dragStart = null },
+                            onDragCancel = { dragStart = null }
+                        )
+                    }
+            ) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Imported chess game screenshot",
+                    modifier = Modifier.fillMaxSize()
+                )
+                Canvas(Modifier.fillMaxSize()) {
+                    val left = cropRect.left * size.width
+                    val top = cropRect.top * size.height
+                    val width = (cropRect.right - cropRect.left) * size.width
+                    val height = (cropRect.bottom - cropRect.top) * size.height
+                    drawRect(
+                        color = Color(0x5539A96B),
+                        topLeft = Offset(left, top),
+                        size = Size(width, height)
+                    )
+                    drawRect(
+                        color = Color(0xFF9BCB8D),
+                        topLeft = Offset(left, top),
+                        size = Size(width, height),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx())
+                    )
+                }
+            }
+            Text(
+                if (cropSaved) "Crop saved on this device" else "Drag on the image to select the board area",
+                color = if (cropSaved) Color(0xFFB8D6AA) else Color(0xFFB8C5BB),
+                fontSize = 11.sp
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onPickScreenshot, modifier = Modifier.weight(1f)) {
+                    Text("Change image")
+                }
+                Button(onClick = onSaveCrop, modifier = Modifier.weight(1f)) {
+                    Text("Save crop")
+                }
             }
         }
     }
