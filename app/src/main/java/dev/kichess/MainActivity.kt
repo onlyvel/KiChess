@@ -6,8 +6,10 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,7 +87,10 @@ private fun KiChessHome() {
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101512)) {
         Column(
-            Modifier.fillMaxSize().padding(18.dp),
+            Modifier.fillMaxSize()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -215,7 +220,6 @@ private fun KiChessHome() {
                 Text(it, color = Color(0xFFE5A0A0), fontSize = 11.sp)
             }
 
-            Spacer(Modifier.weight(1f))
             Button(
                 onClick = {
                     scope.launch {
@@ -288,7 +292,7 @@ private fun ChessBoard(fen: String, bestMove: String?, modifier: Modifier = Modi
                                 Text(
                                     piece.toChessGlyph(),
                                     fontSize = 28.sp,
-                                    color = if (piece.isUpperCase()) Color(0xFFF7F7F0) else Color(0xFF17231B)
+                                    color = if (piece.isUpperCase()) Color(0xFF344A3A) else Color(0xFF17231B)
                                 )
                             }
                         }
