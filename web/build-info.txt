@@ -1,0 +1,5 @@
+KiChess Browser PWA
+Build: 0.3.0
+Engine: Stockfish.js 19.0.2 lite single-threaded WASM
+Rules: chess.js 1.4.0
+Mode: offline practice and post-game review
