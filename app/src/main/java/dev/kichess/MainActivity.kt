@@ -3,16 +3,30 @@ package dev.kichess
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kichess.engine.EngineAnalysis
+import dev.kichess.engine.EvaluationFormatter
+import dev.kichess.engine.FenPosition
+import dev.kichess.engine.SideToMove
+import dev.kichess.engine.StockfishRuntime
+import dev.kichess.engine.UciEngine
+import kotlinx.coroutines.launch
+
+private const val START_FEN =
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,49 +41,266 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun KiChessHome() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var engine by remember { mutableStateOf<UciEngine?>(null) }
+    var engineStatus by remember { mutableStateOf("Loading Stockfish 19…") }
+    var isAnalyzing by remember { mutableStateOf(false) }
+    var analysis by remember { mutableStateOf<EngineAnalysis?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        val created = runCatching { StockfishRuntime.createEngine(context) }
+        if (created.isFailure) {
+            engineStatus = "Engine unavailable"
+            errorMessage = created.exceptionOrNull()?.message
+        } else {
+            val instance = created.getOrThrow()
+            val started = instance.start()
+            if (started.isSuccess) {
+                engine = instance
+                engineStatus = "Stockfish 19 ready"
+            } else {
+                engineStatus = "Engine failed to start"
+                errorMessage = started.exceptionOrNull()?.message
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            scope.launch { engine?.stop() }
+        }
+    }
+
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101512)) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier.fillMaxSize().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column {
                     Text("KiChess", fontSize = 28.sp, color = Color(0xFFF0F3EF))
-                    Text("CHESS ANALYSIS", fontSize = 11.sp, color = Color(0xFF91A096), letterSpacing = 2.sp)
+                    Text(
+                        "STOCKFISH ANALYSIS",
+                        fontSize = 10.sp,
+                        color = Color(0xFF91A096),
+                        letterSpacing = 2.sp
+                    )
                 }
-                Text("STOCKFISH 19", fontSize = 11.sp, color = Color(0xFFB8D6AA))
+                Text(
+                    engineStatus,
+                    fontSize = 10.sp,
+                    color = if (engine != null) Color(0xFFB8D6AA) else Color(0xFFE0B77D)
+                )
             }
-            Column(Modifier.fillMaxWidth().background(Color(0xFF1A211D), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Analysis board", color = Color.White, fontSize = 18.sp)
-                Column(Modifier.fillMaxWidth().background(Color(0xFF536B59), RoundedCornerShape(8.dp)).padding(3.dp)) {
-                    repeat(8) { rank ->
-                        Row {
-                            repeat(8) { file ->
-                                val square = if ((rank + file) % 2 == 0) Color(0xFFB8C9B5) else Color(0xFF536B59)
-                                Box(Modifier.weight(1f).aspectRatio(1f).background(square))
+
+            ChessBoard(
+                fen = START_FEN,
+                bestMove = analysis?.bestMove?.move,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                InfoCard(
+                    "EVALUATION",
+                    analysis?.evaluation?.let {
+                        EvaluationFormatter.display(it, SideToMove.WHITE)
+                    } ?: "—",
+                    Modifier.weight(1f)
+                )
+                InfoCard(
+                    "DEPTH",
+                    analysis?.primaryLine?.depth?.toString() ?: "—",
+                    Modifier.weight(1f)
+                )
+                InfoCard(
+                    "LINES",
+                    analysis?.lines?.size?.toString() ?: "—",
+                    Modifier.weight(1f)
+                )
+            }
+
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFF1A211D), RoundedCornerShape(16.dp))
+                    .padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Best move", color = Color.White, fontSize = 16.sp)
+                Text(
+                    analysis?.bestMove?.move?.let(::formatUciMove) ?: "Waiting for analysis",
+                    color = Color(0xFFB8D6AA),
+                    fontSize = 23.sp
+                )
+                Text(
+                    analysis?.bestMove?.ponder?.let { "Follow-up: ${formatUciMove(it)}" }
+                        ?: "Move arrow shows the engine's top recommendation.",
+                    color = Color(0xFF9AA79E),
+                    fontSize = 12.sp
+                )
+            }
+
+            if (analysis?.lines?.size ?: 0 > 1) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Color(0xFF1A211D), RoundedCornerShape(14.dp))
+                        .padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("Candidate lines", color = Color.White, fontSize = 14.sp)
+                    analysis?.lines?.forEach { line ->
+                        val score = line.score?.let {
+                            EvaluationFormatter.display(it, SideToMove.WHITE)
+                        } ?: "—"
+                        Text(
+                            "${line.multiPv}.  ${score}   ${line.principalVariation.take(5).joinToString(" ")}",
+                            color = Color(0xFFB8C5BB),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            errorMessage?.let {
+                Text(it, color = Color(0xFFE5A0A0), fontSize = 11.sp)
+            }
+
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = {
+                    scope.launch {
+                        val activeEngine = engine ?: return@launch
+                        isAnalyzing = true
+                        errorMessage = null
+                        val result = activeEngine.analyzeDetailed(START_FEN, depth = 15, multiPv = 3)
+                        result.onSuccess { analysis = it }
+                            .onFailure { errorMessage = it.message ?: "Analysis failed" }
+                        isAnalyzing = false
+                    }
+                },
+                enabled = engine != null && !isAnalyzing,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(if (isAnalyzing) "Analyzing…" else "Analyze position")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChessBoard(fen: String, bestMove: String?, modifier: Modifier = Modifier) {
+    val board = remember(fen) {
+        val placement = fen.substringBefore(' ')
+        val symbols = placement.split('/').flatMap { rank ->
+            rank.flatMap { symbol ->
+                if (symbol.isDigit()) List(symbol.digitToInt()) { ' ' } else listOf(symbol)
+            }
+        }
+        symbols
+    }
+
+    BoxWithConstraints(modifier.aspectRatio(1f)) {
+        val cell = maxWidth / 8
+        Column(Modifier.fillMaxSize()) {
+            repeat(8) { row ->
+                Row(Modifier.weight(1f)) {
+                    repeat(8) { column ->
+                        val light = (row + column) % 2 == 0
+                        val piece = board.getOrNull(row * 8 + column) ?: ' '
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .background(if (light) Color(0xFFD5DDCC) else Color(0xFF718875)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (piece != ' ') {
+                                Text(
+                                    piece.toChessGlyph(),
+                                    fontSize = 28.sp,
+                                    color = if (piece.isUpperCase()) Color(0xFFF7F7F0) else Color(0xFF17231B)
+                                )
                             }
                         }
                     }
                 }
-                Text("Interactive board is the next implementation step.", color = Color(0xFF9AA79E), fontSize = 12.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoCard("EVALUATION", "—", Modifier.weight(1f))
-                InfoCard("DEPTH", "—", Modifier.weight(1f))
-                InfoCard("ENGINE", "Not loaded", Modifier.weight(1f))
+        }
+
+        bestMove?.let { move ->
+            if (move.length >= 4) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val fromFile = move[0] - 'a'
+                    val fromRank = 8 - move[1].digitToIntOrNull().orZero()
+                    val toFile = move[2] - 'a'
+                    val toRank = 8 - move[3].digitToIntOrNull().orZero()
+                    if (fromFile in 0..7 && toFile in 0..7 && fromRank in 0..7 && toRank in 0..7) {
+                        val start = Offset(
+                            (fromFile + 0.5f) * size.width / 8f,
+                            (fromRank + 0.5f) * size.height / 8f
+                        )
+                        val end = Offset(
+                            (toFile + 0.5f) * size.width / 8f,
+                            (toRank + 0.5f) * size.height / 8f
+                        )
+                        val color = Color(0xFF315F43).copy(alpha = 0.88f)
+                        drawLine(color, start, end, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
+
+                        val angle = kotlin.math.atan2(end.y - start.y, end.x - start.x)
+                        val headLength = 18.dp.toPx()
+                        val spread = 0.55f
+                        val path = Path().apply {
+                            moveTo(end.x, end.y)
+                            lineTo(
+                                end.x - headLength * kotlin.math.cos(angle - spread),
+                                end.y - headLength * kotlin.math.sin(angle - spread)
+                            )
+                            lineTo(
+                                end.x - headLength * kotlin.math.cos(angle + spread),
+                                end.y - headLength * kotlin.math.sin(angle + spread)
+                            )
+                            close()
+                        }
+                        drawPath(path, color)
+                    }
+                }
             }
-            Column(Modifier.fillMaxWidth().background(Color(0xFF1A211D), RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Best move", color = Color.White)
-                Text("Waiting for engine", color = Color(0xFF9AA79E), fontSize = 13.sp)
-                Text("Threats and move review will appear here.", color = Color(0xFF9AA79E), fontSize = 12.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            Button(onClick = {}, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Analyze position") }
         }
     }
 }
 
 @Composable
 private fun InfoCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(Color(0xFF1A211D), RoundedCornerShape(14.dp)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier.background(Color(0xFF1A211D), RoundedCornerShape(13.dp)).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Text(label, fontSize = 9.sp, color = Color(0xFF91A096), letterSpacing = 1.sp)
-        Text(value, fontSize = 12.sp, color = Color(0xFFE8EEE8))
+        Text(value, fontSize = 14.sp, color = Color(0xFFE8EEE8))
     }
 }
+
+private fun Char.toChessGlyph(): String = when (this) {
+    'K' -> "♔"
+    'Q' -> "♕"
+    'R' -> "♖"
+    'B' -> "♗"
+    'N' -> "♘"
+    'P' -> "♙"
+    'k' -> "♚"
+    'q' -> "♛"
+    'r' -> "♜"
+    'b' -> "♝"
+    'n' -> "♞"
+    'p' -> "♟"
+    else -> ""
+}
+
+private fun Int?.orZero(): Int = this ?: 0
+
+private fun formatUciMove(move: String): String =
+    if (move.length >= 4) "${move.substring(0, 2)} → ${move.substring(2, 4)}" else move
