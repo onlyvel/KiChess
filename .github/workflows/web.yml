@@ -17,35 +17,27 @@ jobs:
     steps:
       - name: Checkout KiChess
         uses: actions/checkout@v4
-      - name: Checkout official Stockfish 19
-        uses: actions/checkout@v4
-        with:
-          repository: official-stockfish/Stockfish
-          ref: sf_19
-          path: stockfish-source
-      - name: Set up Emscripten
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 3.1.64
-          actions-cache-folder: emsdk-cache
-      - name: Build Stockfish 19 WebAssembly
-        working-directory: stockfish-source/src
+      - name: Download published Stockfish 19 browser build
         shell: bash
         run: |
           set -euo pipefail
-          make net
-          make -j2 build ARCH=wasm32 COMP=clang CXX=em++
-          test -s stockfish.js
-          test -s stockfish.wasm
-      - name: Assemble PWA site
+          mkdir -p package
+          npm pack stockfish@19.0.2 --ignore-scripts
+          tar -xzf stockfish-19.0.2.tgz -C package
+          test -s package/package/bin/stockfish-19-lite-single.js
+          test -s package/package/bin/stockfish-19-lite-single.wasm
+      - name: Assemble offline-ready PWA
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p site/engine
           cp -R web/. site/
-          cp stockfish-source/src/stockfish.js site/engine/stockfish.js
-          cp stockfish-source/src/stockfish.wasm site/engine/stockfish.wasm
-          cp stockfish-source/Copying.txt site/engine/Stockfish-COPYING.txt
+          cp package/package/bin/stockfish-19-lite-single.js site/engine/
+          cp package/package/bin/stockfish-19-lite-single.wasm site/engine/
+          cp package/package/Copying.txt site/engine/Stockfish-COPYING.txt
+          test -s site/index.html
+          test -s site/engine/stockfish-19-lite-single.js
+          test -s site/engine/stockfish-19-lite-single.wasm
           find site -maxdepth 2 -type f -printf '%p %k KB\n'
       - name: Upload installable PWA site bundle
         uses: actions/upload-artifact@v4
