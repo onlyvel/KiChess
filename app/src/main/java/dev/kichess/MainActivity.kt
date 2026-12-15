@@ -1,6 +1,11 @@
 package dev.kichess
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.os.Build
+import dev.kichess.overlay.FloatingOverlayService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -111,11 +116,34 @@ private fun KiChessHome() {
                         letterSpacing = 2.sp
                     )
                 }
-                Text(
-                    engineStatus,
-                    fontSize = 10.sp,
-                    color = if (engine != null) Color(0xFFB8D6AA) else Color(0xFFE0B77D)
-                )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        engineStatus,
+                        fontSize = 10.sp,
+                        color = if (engine != null) Color(0xFFB8D6AA) else Color(0xFFE0B77D)
+                    )
+                    TextButton(
+                        onClick = {
+                            if (!Settings.canDrawOverlays(context)) {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                                context.startActivity(intent)
+                            } else {
+                                val intent = Intent(context, FloatingOverlayService::class.java)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    context.startForegroundService(intent)
+                                } else {
+                                    context.startService(intent)
+                                }
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                    ) {
+                        Text("Enable floating", fontSize = 11.sp)
+                    }
+                }
             }
 
             ChessBoard(
