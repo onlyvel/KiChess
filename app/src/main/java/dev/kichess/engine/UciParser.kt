@@ -52,7 +52,7 @@ object UciParser {
             when (tokens[index]) {
                 "depth" -> depth = tokens.getOrNull(index + 1)?.toIntOrNull().also { index++ }
                 "seldepth" -> selectiveDepth = tokens.getOrNull(index + 1)?.toIntOrNull().also { index++ }
-                "multipv" -> multiPv = tokens.getOrNull(index + 1)?.toIntOrNull()?.coerceAtLeast(1) ?: 1.also { index++ }
+                "multipv" -> { multiPv = tokens.getOrNull(index + 1)?.toIntOrNull()?.coerceAtLeast(1) ?: 1; index++ }
                 "nodes" -> nodes = tokens.getOrNull(index + 1)?.toLongOrNull().also { index++ }
                 "nps" -> nps = tokens.getOrNull(index + 1)?.toLongOrNull().also { index++ }
                 "time" -> time = tokens.getOrNull(index + 1)?.toLongOrNull().also { index++ }
