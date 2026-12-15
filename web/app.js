@@ -73,7 +73,7 @@ $("analyze").addEventListener("click",()=>{
   try{parseFen($("fen").value);}catch(error){message(error.message);return;}
   latest={};$("lines").innerHTML="";$("bestmove").textContent="Analyzing…";$("eval").textContent="—";searching=true;
   $("analyze").disabled=true;$("stop").disabled=false;message("Stockfish sedang menganalisis posisi latihan/review…");
-  engine.postMessage("setoption name Threads value 2");
+  engine.postMessage("setoption name Threads value 1");
   engine.postMessage("setoption name Hash value 64");
   engine.postMessage("setoption name MultiPV value "+$("multipv").value);
   engine.postMessage("position fen "+$("fen").value.trim());
