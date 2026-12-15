@@ -89,4 +89,32 @@ class FenPositionTest {
             EvaluationFormatter.display(UciScore(mateIn = 3), SideToMove.WHITE)
         )
     }
+
+    @Test
+    fun rejectsPositionWithoutExactlyOneKingPerSide() {
+        val result = FenPosition.parse(
+            "rnbq1bnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        )
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun rejectsAdjacentKings() {
+        val result = FenPosition.parse("8/8/8/8/8/8/4k3/4K3 w - - 0 1")
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun rejectsPawnsOnPromotionRanks() {
+        val result = FenPosition.parse("4k3/8/8/8/8/8/8/P3K3 w - - 0 1")
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun rejectsEnPassantSquareForWrongSideToMove() {
+        val result = FenPosition.parse(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 0 1"
+        )
+        assertFalse(result.isSuccess)
+    }
 }
