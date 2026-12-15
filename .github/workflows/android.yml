@@ -108,6 +108,13 @@ jobs:
           unzip -t "$APK" | tail -n 2
           sha256sum "$APK"
           ls -lh "$APK"
+          DIAGNOSTIC="diagnostic/app-no-engine-debug.apk"
+          test -s "$DIAGNOSTIC"
+          "$APKSIGNER" verify --verbose --print-certs "$DIAGNOSTIC"
+          "$AAPT" dump badging "$DIAGNOSTIC" | head -n 5
+          unzip -t "$DIAGNOSTIC" | tail -n 2
+          sha256sum "$DIAGNOSTIC"
+          ls -lh "$DIAGNOSTIC"
 
       - name: Publish direct APK download
         if: github.event_name != 'pull_request'
@@ -118,7 +125,9 @@ jobs:
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            diagnostic/app-no-engine-debug.apk
           body: |
             Automated KiChess Android debug build.
             The APK is signed automatically by Android Gradle and verified with Android SDK apksigner before publishing.
