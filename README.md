@@ -2,7 +2,7 @@
 
 KiChess is an offline-first Android chess analysis app powered by the official Stockfish 19 engine.
 
-> Prototype stage. The Stockfish 19 Android arm64 executable is built and packaged by GitHub Actions. The app now connects its analysis screen to the local UCI engine. Runtime behavior still needs to be verified on a physical Android device.
+> Prototype stage. The Stockfish engine and analysis screen are implemented. The floating launcher is now included, while full live board capture, automatic piece recognition, and full game editing remain planned work. Physical-device testing is still required.
 
 ## Current features
 
@@ -14,6 +14,9 @@ KiChess is an offline-first Android chess analysis app powered by the official S
 - Opponent's strongest reply after the recommended or entered move
 - Optional player-move review using centipawn-loss heuristics
 - Parsed engine depth, nodes, NPS, search time, and principal variation
+- User-enabled draggable floating launcher and compact panel
+- Android overlay permission flow and persistent foreground notification
+- CI verification of APK signature, package metadata, archive integrity, and SHA-256
 
 ## Technology
 
@@ -27,7 +30,18 @@ KiChess is an offline-first Android chess analysis app powered by the official S
 - Android 9.0 (API 28) or newer
 - ARM64 Android device (`arm64-v8a`) for the current engine build
 
-## Using the prototype
+## Floating launcher
+
+1. Open KiChess.
+2. Tap **Enable floating**.
+3. Allow KiChess to display over other apps in Android settings.
+4. Return to KiChess and tap **Enable floating** again.
+5. Drag the knight button to reposition it. Tap it to open the compact panel.
+6. Use **Close floating** in the panel to stop the service.
+
+The floating launcher is a quick-access overlay. It does not capture, inspect, or read the content of other apps. Board capture and automatic position recognition are not implemented yet.
+
+## Using the analysis prototype
 
 1. Paste a position in FEN notation, or keep the default starting position.
 2. Optionally enter your move in UCI coordinate notation, for example `e2e4`.
@@ -38,11 +52,22 @@ Move-review labels are heuristic estimates based on centipawn loss. They are not
 
 ## Current limitations
 
-- The board is currently a visual analysis board, not an interactive move editor.
+- The board is currently a visual analysis board, not a fully interactive legal-move editor.
 - Positions are loaded through FEN; PGN import and move-history navigation are not implemented yet.
 - Move review accepts one UCI coordinate move at a time.
+- Threat Detection and automatic tactical motif recognition are not implemented yet.
+- Floating mode currently provides a draggable quick-access bubble and panel, not live Stockfish analysis controls.
+- Board selection, screen capture, and automatic piece recognition are not implemented.
 - Only Android arm64 is packaged. Other ABIs are not included.
 - The executable has been compiled and packaged in CI, but launch and analysis still require on-device testing.
+
+## APK verification and downloads
+
+The Android CI workflow assembles a debug APK and verifies it with Android SDK Build Tools' `apksigner`. It also checks package metadata, APK archive integrity, and records a SHA-256 checksum.
+
+The debug APK uses Android's automatically generated debug signing key. This is suitable for testing, not a permanent release identity. A future signed release build should use a private, persistent keystore stored as protected GitHub Actions secrets. Never commit a keystore or its password to this public repository.
+
+Download the direct APK asset from the latest successful [GitHub Actions run](https://github.com/onlyvel/KiChess/actions). GitHub may also offer an artifact ZIP depending on the selected artifact; download the direct APK/release asset when available.
 
 ## Engine packaging
 
@@ -53,8 +78,6 @@ app/src/main/jniLibs/arm64-v8a/libstockfish.so
 ```
 
 Android extracts this executable into the app's native library directory. `StockfishRuntime` resolves it for the UCI process wrapper.
-
-The workflow caches the compiled Stockfish executable, runs unit tests, assembles the debug APK, and uploads it as the `KiChess-Android-arm64-debug` artifact.
 
 ## Build
 
