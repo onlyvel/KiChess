@@ -13,6 +13,9 @@ KiChess is an offline-first Android chess analysis app powered by the official S
 - FEN position input and syntax validation
 - Opponent's strongest reply after the recommended or entered move
 - Optional player-move review using centipawn-loss heuristics
+- Configurable search depth (12, 16, 20, 24)
+- Configurable candidate lines (MultiPV 1, 3, 5)
+- Stop control for an active Stockfish search
 - Parsed engine depth, nodes, NPS, search time, and principal variation
 - User-enabled draggable floating launcher and compact panel
 - Android overlay permission flow and persistent foreground notification
