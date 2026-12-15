@@ -1,0 +1,45 @@
+package dev.kichess.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FenPositionTest {
+    @Test
+    fun parsesStartingPosition() {
+        val result = FenPosition.parse(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(SideToMove.WHITE, result.getOrThrow().sideToMove)
+        assertEquals(1, result.getOrThrow().fullmoveNumber)
+    }
+
+    @Test
+    fun rejectsMalformedBoardRank() {
+        val result = FenPosition.parse(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN w KQkq - 0 1"
+        )
+
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun convertsBlackToMoveScoreToWhitePerspective() {
+        val score = UciScore(centipawns = 125)
+        val converted = EvaluationFormatter.toWhitePerspective(score, SideToMove.BLACK)
+
+        assertEquals(-125, converted.centipawns)
+        assertEquals("-1.25", EvaluationFormatter.display(score, SideToMove.BLACK))
+    }
+
+    @Test
+    fun formatsMateScore() {
+        assertEquals(
+            "M3",
+            EvaluationFormatter.display(UciScore(mateIn = 3), SideToMove.WHITE)
+        )
+    }
+}
