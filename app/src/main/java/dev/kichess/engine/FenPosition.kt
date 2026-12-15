@@ -1,5 +1,7 @@
 package dev.kichess.engine
 
+import java.util.Locale
+
 enum class SideToMove {
     WHITE,
     BLACK
@@ -73,9 +75,17 @@ data class FenPosition(
 object EvaluationFormatter {
     fun toWhitePerspective(score: UciScore, sideToMove: SideToMove): UciScore {
         if (sideToMove == SideToMove.WHITE) return score
+
+        val invertedBound = when (score.bound) {
+            ScoreBound.EXACT -> ScoreBound.EXACT
+            ScoreBound.LOWER -> ScoreBound.UPPER
+            ScoreBound.UPPER -> ScoreBound.LOWER
+        }
+
         return score.copy(
             centipawns = score.centipawns?.unaryMinus(),
-            mateIn = score.mateIn?.unaryMinus()
+            mateIn = score.mateIn?.unaryMinus(),
+            bound = invertedBound
         )
     }
 
@@ -93,9 +103,11 @@ object EvaluationFormatter {
             }
             whiteScore.centipawns != null -> {
                 val value = whiteScore.centipawns / 100.0
-                if (value > 0) "+%.2f".format(value)
-                else if (value < 0) "%.2f".format(value)
-                else "0.00"
+                when {
+                    value > 0 -> "+${String.format(Locale.US, "%.2f", value)}"
+                    value < 0 -> String.format(Locale.US, "%.2f", value)
+                    else -> "0.00"
+                }
             }
             else -> "—"
         }
