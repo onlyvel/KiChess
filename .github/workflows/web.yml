@@ -1,0 +1,56 @@
+name: KiChess Web PWA
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kichess-web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-pwa:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout KiChess
+        uses: actions/checkout@v4
+      - name: Checkout official Stockfish 19
+        uses: actions/checkout@v4
+        with:
+          repository: official-stockfish/Stockfish
+          ref: sf_19
+          path: stockfish-source
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: emsdk-cache
+      - name: Build Stockfish 19 WebAssembly
+        working-directory: stockfish-source/src
+        shell: bash
+        run: |
+          set -euo pipefail
+          make net
+          make -j2 build ARCH=wasm32 COMP=clang CXX=em++
+          test -s stockfish.js
+          test -s stockfish.wasm
+      - name: Assemble PWA site
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/engine
+          cp -R web/. site/
+          cp stockfish-source/src/stockfish.js site/engine/stockfish.js
+          cp stockfish-source/src/stockfish.wasm site/engine/stockfish.wasm
+          cp stockfish-source/Copying.txt site/engine/Stockfish-COPYING.txt
+          find site -maxdepth 2 -type f -printf '%p %k KB\n'
+      - name: Upload installable PWA site bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: kichess-pwa-site
+          path: site/
+          if-no-files-found: error
+          retention-days: 30
