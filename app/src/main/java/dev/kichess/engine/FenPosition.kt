@@ -1,6 +1,7 @@
 package dev.kichess.engine
 
 import java.util.Locale
+import kotlin.math.abs
 
 enum class SideToMove {
     WHITE,
@@ -22,17 +23,52 @@ data class FenPosition(
 
             val ranks = fields[0].split("/")
             require(ranks.size == 8) { "FEN board must contain eight ranks" }
-            ranks.forEachIndexed { index, rank ->
+
+            val expandedRanks = ranks.mapIndexed { index, rank ->
                 var squares = 0
-                rank.forEach { symbol ->
-                    when {
-                        symbol in '1'..'8' -> squares += symbol.digitToInt()
-                        symbol in "pnbrqkPNBRQK" -> squares += 1
-                        else -> error("Invalid piece placement in rank ${8 - index}")
+                val expanded = buildList {
+                    rank.forEach { symbol ->
+                        when {
+                            symbol in '1'..'8' -> {
+                                val count = symbol.digitToInt()
+                                squares += count
+                                repeat(count) { add(' ') }
+                            }
+                            symbol in "pnbrqkPNBRQK" -> {
+                                squares += 1
+                                add(symbol)
+                            }
+                            else -> error("Invalid piece placement in rank ${8 - index}")
+                        }
                     }
                 }
-                require(squares == 8) { "Each FEN rank must describe exactly eight squares" }
+                require(squares == 8) {
+                    "Each FEN rank must describe exactly eight squares"
+                }
+                expanded
             }
+
+            val pieces = expandedRanks.flatten()
+            require(pieces.count { it == 'K' } == 1) {
+                "FEN must contain exactly one white king"
+            }
+            require(pieces.count { it == 'k' } == 1) {
+                "FEN must contain exactly one black king"
+            }
+            require(expandedRanks.first().none { it == 'P' || it == 'p' } &&
+                expandedRanks.last().none { it == 'P' || it == 'p' }) {
+                "Pawns cannot be placed on the first or eighth rank"
+            }
+
+            val whiteKing = pieces.indexOf('K')
+            val blackKing = pieces.indexOf('k')
+            val whiteFile = whiteKing % 8
+            val whiteRank = whiteKing / 8
+            val blackFile = blackKing % 8
+            val blackRank = blackKing / 8
+            require(
+                maxOf(abs(whiteFile - blackFile), abs(whiteRank - blackRank)) > 1
+            ) { "Kings cannot occupy adjacent squares" }
 
             val side = when (fields[1]) {
                 "w" -> SideToMove.WHITE
@@ -43,14 +79,17 @@ data class FenPosition(
             val castling = fields[2]
             require(
                 castling == "-" ||
-                    (castling.all { it in "KQkq" } && castling.toSet().size == castling.length)
+                    (castling.all { it in "KQkq" } &&
+                        castling.toSet().size == castling.length)
             ) { "Invalid FEN castling field" }
 
             val enPassant = fields[3]
             require(
                 enPassant == "-" ||
-                    Regex("^[a-h][36]$").matches(enPassant)
-            ) { "Invalid FEN en-passant square" }
+                    (Regex("^[a-h][36]$").matches(enPassant) &&
+                        ((side == SideToMove.WHITE && enPassant.endsWith("6")) ||
+                            (side == SideToMove.BLACK && enPassant.endsWith("3"))))
+            ) { "Invalid FEN en-passant square for the active color" }
 
             val halfmove = fields[4].toIntOrNull()
                 ?: error("Invalid FEN halfmove clock")
