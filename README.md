@@ -105,3 +105,12 @@ KiChess also has a browser-based PWA in the `web/` directory. It is designed to 
 The **KiChess Web PWA** workflow builds the Stockfish 19 WASM engine and packages the complete static website as the `kichess-pwa-site` Actions artifact. Download and extract that artifact, then publish its contents as the site root on an HTTPS static host. The included service worker caches the app shell and same-origin engine files for later offline use.
 
 The first browser version includes FEN position loading, a visual board, depth and MultiPV controls, and local engine analysis. Automatic board capture/recognition, PGN import, and a full legal-move editor are not included yet. Browser analysis speed depends on the phone and is not guaranteed to finish within one second.
+
+
+## KiChess Browser PWA
+
+A separate browser PWA lives in `web/`. It uses Stockfish 19's lite single-threaded WebAssembly worker locally, plus chess.js for legal move entry and PGN review. The Android project remains intact.
+
+Run **Actions → KiChess Web PWA**. When successful, download the `kichess-pwa-site` artifact and publish its extracted contents to an HTTPS static host. The service worker precaches the app, chess rules module, and engine files for offline use after the first successful load.
+
+The current browser build supports legal board moves, undo/reset/flip, FEN loading, PGN import, and local Stockfish analysis. It is intended for practice and post-game review. Automatic screen capture and board recognition are not included.
