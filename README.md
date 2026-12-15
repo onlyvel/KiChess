@@ -2,16 +2,16 @@
 
 KiChess is an offline-first Android chess analysis app built around the official Stockfish 19 engine.
 
-> Early development. The app foundation, UCI process wrapper, and UCI output parser are present. GitHub Actions builds the Stockfish 19 Android executable for arm64 and packages it into the debug APK. Full in-app board analysis is still being integrated.
+> Early development. The Android foundation and Stockfish 19 arm64 packaging pipeline are in place. The UCI layer now supports structured MultiPV results, FEN syntax validation, and evaluation conversion to White's perspective. Interactive board analysis and move review are still being integrated.
 
-## Core features in development
+## Core features
 
 - Local Stockfish 19 analysis through UCI
-- Best move and MultiPV variations
-- Move arrows and position evaluation
-- Tactical threat inspection
-- Player move review and move-quality labels
-- FEN position input and validation
+- Best move and up to five MultiPV candidate lines
+- Parsed engine score, depth, nodes, NPS, search time, and principal variation
+- FEN syntax validation
+- Evaluation display normalized to White's perspective
+- Move arrows, tactical threat inspection, and player move review planned
 
 ## Technology
 
@@ -33,7 +33,7 @@ The Android CI workflow checks out the official Stockfish 19 source, downloads i
 app/src/main/jniLibs/arm64-v8a/libstockfish.so
 ```
 
-Android extracts this library into the app's native library directory. `StockfishRuntime` resolves the executable from that directory for the UCI process wrapper.
+Android extracts this executable into the app's native library directory. `StockfishRuntime` resolves it for the UCI process wrapper.
 
 The current build targets Android API 28 and arm64 only. Other ABIs are not packaged yet.
 
