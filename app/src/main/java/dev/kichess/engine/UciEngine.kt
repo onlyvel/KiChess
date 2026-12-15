@@ -33,6 +33,10 @@ class UciEngine(private val executable: File) {
 
             send("uci")
             await("uciok", 15)
+
+            // Conservative mobile tuning: keep memory and sustained CPU use modest.
+            send("setoption name Threads value 2")
+            send("setoption name Hash value 128")
             send("isready")
             await("readyok", 15)
         }.onFailure {
