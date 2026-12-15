@@ -38,7 +38,7 @@ function setReady(value){ready=value;$("engine-dot").classList.toggle("ready",va
 function initEngine(){
   if (!("Worker" in window)) {message("Browser ini tidak mendukung Web Worker.");return;}
   try {
-    engine = new Worker("./engine/stockfish.js");
+    engine = new Worker("./engine/stockfish-19-lite-single.js");
     engine.onmessage = event => {
       const line = typeof event.data === "string" ? event.data : "";
       if (line === "uciok") engine.postMessage("isready");
@@ -74,7 +74,7 @@ $("analyze").addEventListener("click",()=>{
   latest={};$("lines").innerHTML="";$("bestmove").textContent="Analyzing…";$("eval").textContent="—";searching=true;
   $("analyze").disabled=true;$("stop").disabled=false;message("Stockfish sedang menganalisis posisi latihan/review…");
   engine.postMessage("setoption name Threads value 1");
-  engine.postMessage("setoption name Hash value 64");
+  engine.postMessage("setoption name Hash value 32");
   engine.postMessage("setoption name MultiPV value "+$("multipv").value);
   engine.postMessage("position fen "+$("fen").value.trim());
   engine.postMessage("go depth "+$("depth").value);
