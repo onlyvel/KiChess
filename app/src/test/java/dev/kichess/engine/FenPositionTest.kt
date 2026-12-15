@@ -36,6 +36,15 @@ class FenPositionTest {
     }
 
     @Test
+    fun flipsScoreBoundWhenPerspectiveIsInverted() {
+        val lowerBound = UciScore(centipawns = 80, bound = ScoreBound.LOWER)
+        val converted = EvaluationFormatter.toWhitePerspective(lowerBound, SideToMove.BLACK)
+
+        assertEquals(-80, converted.centipawns)
+        assertEquals(ScoreBound.UPPER, converted.bound)
+    }
+
+    @Test
     fun formatsMateScore() {
         assertEquals(
             "M3",
