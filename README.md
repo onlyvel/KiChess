@@ -65,13 +65,28 @@ Move-review labels are heuristic estimates based on centipawn loss. They are not
 - Only Android arm64 is packaged. Other ABIs are not included.
 - The executable has been compiled and packaged in CI, but launch and analysis still require on-device testing.
 
-## APK verification and downloads
+## APK signing, verification, and downloads
 
-The Android CI workflow assembles a debug APK and verifies it with Android SDK Build Tools' `apksigner`. It also checks package metadata, APK archive integrity, and records a SHA-256 checksum.
+Every APK distributed by KiChess is signed. Android checks the APK's embedded cryptographic signature during installation; the `apksigner` program is a build-time tool and does not need to be installed inside KiChess or on the phone.
 
-The debug APK uses Android's automatically generated debug signing key. This is suitable for testing, not a permanent release identity. A future signed release build should use a private, persistent keystore stored as protected GitHub Actions secrets. Never commit a keystore or its password to this public repository.
+The CI workflow now explicitly runs Android SDK Build Tools' `apksigner` to sign the distributable APK and then verify its signature, package metadata, archive integrity, and SHA-256 checksum.
 
-Download the direct APK asset from the latest successful [GitHub Actions run](https://github.com/onlyvel/KiChess/actions). GitHub may also offer an artifact ZIP depending on the selected artifact; download the direct APK/release asset when available.
+### Persistent signing identity
+
+For updates to install over an existing KiChess installation, every release must use the same private signing key. Configure these GitHub Actions repository secrets:
+
+- `KICHESS_KEYSTORE_BASE64`: Base64-encoded Java keystore (.jks or .keystore).
+- `KICHESS_KEYSTORE_PASSWORD`: keystore password.
+- `KICHESS_KEY_ALIAS`: signing key alias.
+- `KICHESS_KEY_PASSWORD`: signing key password.
+
+Create or choose the release keystore once, keep a secure offline backup, and never regenerate it for later releases. To encode it before adding the secret, use `base64 -w 0 kichess-release.jks` on Linux, or an equivalent Base64 encoder. Add the resulting value and the three passwords/alias under **GitHub → KiChess → Settings → Secrets and variables → Actions → New repository secret**.
+
+The workflow uses this same keystore on every future build when all four secrets are present. If the secrets are not configured, CI deliberately falls back to the automatically debug-signed APK. That fallback is installable, but it does not provide a stable release identity and may not install as an update over an APK signed by a different debug key.
+
+Never commit the keystore or its passwords to this public repository. Losing the release keystore means future builds cannot update installations signed with that key.
+
+Download the direct APK asset from the latest successful [GitHub Actions run](https://github.com/onlyvel/KiChess/actions). No ZIP extraction is needed.
 
 ## Mobile engine configuration
 
