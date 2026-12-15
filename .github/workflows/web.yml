@@ -17,25 +17,31 @@ jobs:
     steps:
       - name: Checkout KiChess
         uses: actions/checkout@v4
-      - name: Download published Stockfish 19 browser build
+      - name: Download published browser libraries
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p package
+          mkdir -p package/stockfish package/chess
           npm pack stockfish@19.0.2 --ignore-scripts
-          tar -xzf stockfish-19.0.2.tgz -C package
-          test -s package/package/bin/stockfish-19-lite-single.js
-          test -s package/package/bin/stockfish-19-lite-single.wasm
+          npm pack chess.js@1.4.0 --ignore-scripts
+          tar -xzf stockfish-19.0.2.tgz -C package/stockfish
+          tar -xzf chess.js-1.4.0.tgz -C package/chess
+          test -s package/stockfish/package/bin/stockfish-19-lite-single.js
+          test -s package/stockfish/package/bin/stockfish-19-lite-single.wasm
+          test -s package/chess/package/dist/esm/chess.js
       - name: Assemble offline-ready PWA
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p site/engine
+          mkdir -p site/engine site/vendor
           cp -R web/. site/
-          cp package/package/bin/stockfish-19-lite-single.js site/engine/
-          cp package/package/bin/stockfish-19-lite-single.wasm site/engine/
-          cp package/package/Copying.txt site/engine/Stockfish-COPYING.txt
+          cp package/stockfish/package/bin/stockfish-19-lite-single.js site/engine/
+          cp package/stockfish/package/bin/stockfish-19-lite-single.wasm site/engine/
+          cp package/stockfish/package/Copying.txt site/engine/Stockfish-COPYING.txt
+          cp package/chess/package/dist/esm/chess.js site/vendor/chess.js
+          cp package/chess/package/LICENSE site/vendor/CHESS-LICENSE.txt
           test -s site/index.html
+          test -s site/vendor/chess.js
           test -s site/engine/stockfish-19-lite-single.js
           test -s site/engine/stockfish-19-lite-single.wasm
           find site -maxdepth 2 -type f -printf '%p %k KB\n'
