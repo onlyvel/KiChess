@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kichess.engine.EngineAnalysis
 import dev.kichess.engine.EvaluationFormatter
-import dev.kichess.engine.FenPosition
 import dev.kichess.engine.SideToMove
 import dev.kichess.engine.StockfishRuntime
 import dev.kichess.engine.UciEngine
@@ -69,7 +68,10 @@ private fun KiChessHome() {
 
     DisposableEffect(Unit) {
         onDispose {
-            scope.launch { engine?.stop() }
+            val activeEngine = engine
+            if (activeEngine != null) {
+                scope.launch { activeEngine.stop() }
+            }
         }
     }
 
@@ -145,7 +147,7 @@ private fun KiChessHome() {
                 )
             }
 
-            if (analysis?.lines?.size ?: 0 > 1) {
+            if ((analysis?.lines?.size ?: 0) > 1) {
                 Column(
                     Modifier.fillMaxWidth()
                         .background(Color(0xFF1A211D), RoundedCornerShape(14.dp))
@@ -197,16 +199,14 @@ private fun KiChessHome() {
 private fun ChessBoard(fen: String, bestMove: String?, modifier: Modifier = Modifier) {
     val board = remember(fen) {
         val placement = fen.substringBefore(' ')
-        val symbols = placement.split('/').flatMap { rank ->
+        placement.split('/').flatMap { rank ->
             rank.flatMap { symbol ->
                 if (symbol.isDigit()) List(symbol.digitToInt()) { ' ' } else listOf(symbol)
             }
         }
-        symbols
     }
 
     BoxWithConstraints(modifier.aspectRatio(1f)) {
-        val cell = maxWidth / 8
         Column(Modifier.fillMaxSize()) {
             repeat(8) { row ->
                 Row(Modifier.weight(1f)) {
