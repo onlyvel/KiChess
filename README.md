@@ -96,3 +96,12 @@ For a local build, open the repository in Android Studio and build the app confi
 ## License
 
 KiChess is licensed under GPL-3.0. Stockfish is also distributed under GPL-3.0. The official Stockfish source is checked out at the `sf_19` release tag during CI. Include the corresponding license and required source/code notices when distributing builds containing Stockfish.
+
+
+## Browser PWA
+
+KiChess also has a browser-based PWA in the `web/` directory. It is designed to run the official Stockfish 19 WebAssembly build locally in a browser worker. It does not send positions to an engine server and does not require an API key.
+
+The **KiChess Web PWA** workflow builds the Stockfish 19 WASM engine and packages the complete static website as the `kichess-pwa-site` Actions artifact. Download and extract that artifact, then publish its contents as the site root on an HTTPS static host. The included service worker caches the app shell and same-origin engine files for later offline use.
+
+The first browser version includes FEN position loading, a visual board, depth and MultiPV controls, and local engine analysis. Automatic board capture/recognition, PGN import, and a full legal-move editor are not included yet. Browser analysis speed depends on the phone and is not guaranteed to finish within one second.
