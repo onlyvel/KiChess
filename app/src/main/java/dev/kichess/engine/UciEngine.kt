@@ -99,6 +99,11 @@ class UciEngine(private val executable: File) {
         }
     }
 
+    /** Requests the current UCI search to finish and return its bestmove. */
+    suspend fun stopAnalysis() = withContext(Dispatchers.IO) {
+        if (isRunning) runCatching { send("stop") }
+    }
+
     suspend fun stop() = withContext(Dispatchers.IO) {
         runCatching { send("quit") }
         process?.let { child ->
