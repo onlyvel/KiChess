@@ -41,7 +41,7 @@ jobs:
           cp -R package/chess/package/dist/esm/. site/vendor/
           cp package/chess/package/LICENSE site/vendor/CHESS-LICENSE.txt
           test -s site/index.html
-          test -s site/vendor/chess.js\n          test -s site/vendor/pgn.js
+          test -s site/vendor/chess.js
           test -s site/engine/stockfish-19-lite-single.js
           test -s site/engine/stockfish-19-lite-single.wasm
           find site -maxdepth 2 -type f -printf '%p %k KB\n'
