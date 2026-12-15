@@ -14,11 +14,11 @@
   <main class="layout">
     <section class="intro"><p class="eyebrow">LOCAL CHESS ANALYSIS</p><h1>Think beyond<br><em>the next move.</em></h1><p>Stockfish berjalan langsung di perangkatmu. Tidak ada akun, API key, atau server engine.</p></section>
     <section class="workspace">
-      <div class="board-wrap"><div class="board-head"><span>ANALYSIS BOARD</span><span id="turn-label">PUTIH JALAN</span></div><div id="board" class="board" aria-label="Papan catur"></div><div class="board-foot"><button id="reset-board" class="quiet">Posisi awal</button><span id="board-hint">Masukkan FEN untuk memulai</span></div></div>
+      <div class="board-wrap"><div class="board-head"><span>ANALYSIS BOARD</span><span id="turn-label">PUTIH JALAN</span></div><div id="board" class="board" aria-label="Papan catur"></div><div class="board-foot"><div class="board-actions"><button id="undo" class="quiet">↶ Undo</button><button id="reset-board" class="quiet">Reset</button><button id="flip" class="quiet">⇅ Flip</button></div><span id="board-hint">Pilih bidak lalu petak tujuan</span></div><div id="move-list" class="move-list"><span class="muted">Belum ada langkah.</span></div></div>
       <div class="panel">
         <div class="panel-title"><div><p class="eyebrow">ENGINE</p><h2>Stockfish 19</h2></div><span class="engine-dot" id="engine-dot"></span></div>
-        <label for="fen">FEN POSITION</label><textarea id="fen" rows="3" spellcheck="false">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</textarea>
-        <div class="controls"><label>DEPTH<select id="depth"><option value="10">10</option><option value="12" selected>12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option></select></label><label>VARIATIONS<select id="multipv"><option>1</option><option selected>3</option><option>5</option></select></label></div>
+        <div class="input-head"><label for="fen">FEN POSITION</label><button id="load-fen" class="quiet">Load FEN</button></div><textarea id="fen" rows="3" spellcheck="false">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</textarea>
+        <label for="pgn" class="pgn-label">IMPORT PGN</label><textarea id="pgn" rows="2" placeholder="Tempel PGN untuk review game…"></textarea><button id="load-pgn" class="quiet">Load PGN</button><div class="controls"><label>DEPTH<select id="depth"><option value="10">10</option><option value="12" selected>12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option></select></label><label>VARIATIONS<select id="multipv"><option>1</option><option selected>3</option><option>5</option></select></label></div>
         <button id="analyze" class="primary" disabled><span>Analyze position</span><span>↗</span></button>
         <button id="stop" class="quiet stop" disabled>Stop analysis</button>
         <div class="result"><div class="result-label">BEST MOVE</div><div id="bestmove" class="bestmove">Waiting for engine</div><div class="metrics"><div><span>EVALUATION</span><strong id="eval">—</strong></div><div><span>DEPTH</span><strong id="depth-out">—</strong></div><div><span>TIME</span><strong id="time">—</strong></div></div><div id="lines" class="lines"><p class="muted">Hasil analisis akan muncul di sini.</p></div></div>
@@ -27,6 +27,6 @@
     </section>
     <footer><span>KiChess · Built for study and post-game review</span><span>Offline-ready · Stockfish 19</span></footer>
   </main>
-  <script src="./app.js" defer></script>
+  <script src="./vendor/chess.js" defer></script>\n  <script src="./app.js" defer></script>
 </body>
 </html>
