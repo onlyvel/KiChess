@@ -27,17 +27,16 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Android NDK
-        uses: nwtgck/actions-setup-ndk@v1
-        with:
-          ndk-version: r27c
-          add-to-path: false
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "ndk;27.2.12479018"
 
       - name: Build Stockfish 19 for Android arm64
         working-directory: stockfish-source/src
         shell: bash
         run: |
-          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export PATH="$NDK_BIN:$PATH"
 
           make net
