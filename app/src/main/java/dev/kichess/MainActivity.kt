@@ -66,6 +66,9 @@ private fun KiChessHome() {
     var playedMoveInput by remember { mutableStateOf("") }
     var activeFen by remember { mutableStateOf(START_FEN) }
     var activeSide by remember { mutableStateOf(SideToMove.WHITE) }
+    var analysisDepth by remember { mutableIntStateOf(16) }
+    var multiPvCount by remember { mutableIntStateOf(3) }
+    var stopRequested by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val created = runCatching { StockfishRuntime.createEngine(context) }
@@ -151,6 +154,35 @@ private fun KiChessHome() {
                 bestMove = analysis?.bestMove?.move,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFF1A211D), RoundedCornerShape(14.dp))
+                    .padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("Analysis settings", color = Color.White, fontSize = 14.sp)
+                Text("Search depth", color = Color(0xFF91A096), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(12, 16, 20, 24).forEach { value ->
+                        FilterChip(
+                            selected = analysisDepth == value,
+                            onClick = { analysisDepth = value },
+                            label = { Text(value.toString()) }
+                        )
+                    }
+                }
+                Text("Candidate lines (MultiPV)", color = Color(0xFF91A096), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(1, 3, 5).forEach { value ->
+                        FilterChip(
+                            selected = multiPvCount == value,
+                            onClick = { multiPvCount = value },
+                            label = { Text(value.toString()) }
+                        )
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = fenInput,
@@ -273,6 +305,19 @@ private fun KiChessHome() {
                 Text(it, color = Color(0xFFE5A0A0), fontSize = 11.sp)
             }
 
+            if (isAnalyzing) {
+                OutlinedButton(
+                    onClick = {
+                        stopRequested = true
+                        scope.launch { engine?.stopAnalysis() }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Stop analysis")
+                }
+            }
+
             Button(
                 onClick = {
                     scope.launch {
@@ -294,12 +339,13 @@ private fun KiChessHome() {
                         }
 
                         isAnalyzing = true
+                        stopRequested = false
                         errorMessage = null
 
                         val rootResult = activeEngine.analyzeDetailed(
                             activeFen,
-                            depth = 15,
-                            multiPv = 3
+                            depth = analysisDepth,
+                            multiPv = multiPvCount
                         )
 
                         if (rootResult.isFailure) {
@@ -313,14 +359,14 @@ private fun KiChessHome() {
                                 rootAnalysis.bestMove?.move.orEmpty()
                             }
 
-                            if (candidateMove.isNotBlank() &&
+                            if (!stopRequested && candidateMove.isNotBlank() &&
                                 candidateMove != "(none)" &&
                                 candidateMove != "0000"
                             ) {
                                 val afterResult = activeEngine.analyzeAfterMoveDetailed(
                                     activeFen,
                                     candidateMove,
-                                    depth = 12
+                                    depth = minOf(analysisDepth, 16)
                                 )
 
                                 if (afterResult.isSuccess) {
