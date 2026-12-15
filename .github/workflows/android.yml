@@ -83,10 +83,49 @@ jobs:
       - name: Assemble debug APK
         run: gradle assembleDebug
 
+      - name: Sign APK with persistent release keystore
+        shell: bash
+        env:
+          KICHESS_KEYSTORE_BASE64: ${{ secrets.KICHESS_KEYSTORE_BASE64 }}
+          KICHESS_KEYSTORE_PASSWORD: ${{ secrets.KICHESS_KEYSTORE_PASSWORD }}
+          KICHESS_KEY_ALIAS: ${{ secrets.KICHESS_KEY_ALIAS }}
+          KICHESS_KEY_PASSWORD: ${{ secrets.KICHESS_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          OUTPUT="app/build/outputs/apk/publish/kichess.apk"
+          mkdir -p "$(dirname "$OUTPUT")"
+          test -s "$APK"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+
+          if [[ -n "${KICHESS_KEYSTORE_BASE64:-}" ]]; then
+            test -n "${KICHESS_KEYSTORE_PASSWORD:-}"
+            test -n "${KICHESS_KEY_ALIAS:-}"
+            test -n "${KICHESS_KEY_PASSWORD:-}"
+            KEYSTORE="$RUNNER_TEMP/kichess-release.jks"
+            printf '%s' "$KICHESS_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            test -s "$KEYSTORE"
+
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE" \
+              --ks-key-alias "$KICHESS_KEY_ALIAS" \
+              --ks-pass env:KICHESS_KEYSTORE_PASSWORD \
+              --key-pass env:KICHESS_KEY_PASSWORD \
+              --out "$OUTPUT" \
+              "$APK"
+            echo "KiChess APK signed with the persistent release keystore."
+          else
+            cp "$APK" "$OUTPUT"
+            echo "::warning::Persistent release keystore is not configured. Publishing the automatically debug-signed APK."
+          fi
+
       - name: Verify APK signature and package
         shell: bash
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          set -euo pipefail
+          APK="app/build/outputs/apk/publish/kichess.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
@@ -107,10 +146,12 @@ jobs:
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: app/build/outputs/apk/publish/kichess.apk
           body: |
-            Automated KiChess debug build from the latest successful main branch workflow.
-            APK signature, package metadata, and ZIP integrity are verified before publishing.
+            Automated KiChess Android build.
+            The APK is signed and verified with Android apksigner before publishing.
+            Configure the KICHESS_* repository secrets for a persistent release signing identity.
+            Without those secrets, the workflow falls back to Android's debug signing key.
             Download the APK asset directly. No ZIP extraction is needed.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
