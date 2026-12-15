@@ -77,7 +77,14 @@ class UciEngine(private val executable: File) {
         fen: String,
         move: String,
         depth: Int = 12
-    ): Result<UciBestMove?> = withContext(Dispatchers.IO) {
+    ): Result<UciBestMove?> = analyzeAfterMoveDetailed(fen, move, depth).map { it.bestMove }
+
+    /** Also returns the evaluation after the candidate move for move-quality review. */
+    suspend fun analyzeAfterMoveDetailed(
+        fen: String,
+        move: String,
+        depth: Int = 12
+    ): Result<EngineAnalysis> = withContext(Dispatchers.IO) {
         runCatching {
             validateAnalysisRequest(fen, depth)
             require(Regex("^[a-h][1-8][a-h][1-8][qrbn]?$").matches(move)) {
@@ -88,16 +95,7 @@ class UciEngine(private val executable: File) {
             send("setoption name MultiPV value 1")
             send("position fen $fen moves $move")
             send("go depth $depth")
-
-            var bestMove: UciBestMove? = null
-            while (bestMove == null) {
-                val line = checkNotNull(reader).readLine()
-                    ?: error("Engine process ended unexpectedly")
-                if (line.startsWith("bestmove ")) {
-                    bestMove = UciParser.parseBestMove(line)
-                }
-            }
-            bestMove
+            readDetailedResult()
         }
     }
 
